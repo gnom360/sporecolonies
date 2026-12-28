@@ -1,0 +1,22 @@
+{
+  "entity.sporecolonies.survivor": "Survivor",
+  "entity.sporecolonies.marauder": "Marauder",
+  "entity.sporecolonies.wanderer": "Wanderer",
+  "entity.sporecolonies.trench_builder": "Trench Builder",
+
+  "sporecolonies.dialogue.marauder_demand": "Marauder: Drop %s (x%s), or we open fire.",
+  "sporecolonies.dialogue.marauder_paid": "Marauder: Smart choice. Move along.",
+  "sporecolonies.dialogue.marauder_attack": "Marauder: Time's up! Take him down!",
+  "sporecolonies.dialogue.marauder_chest": "Marauder: This chest belongs to us now!",
+
+  "sporecolonies.dialogue.ask_join": "%s: Let me stay at your base... I can work and fight.",
+  "sporecolonies.dialogue.accepted": "%s: Thanks. I'll stick with you.",
+  "sporecolonies.dialogue.panic": "%s: They're here! Run!",
+
+  "sporecolonies.dialogue.inspect_clean": "Inspection: no obvious bite marks.",
+  "sporecolonies.dialogue.inspect_suspicious": "Inspection: faint discoloration on the skin... look closer.",
+  "sporecolonies.dialogue.turned": "One of your people just turned!",
+
+  "sporecolonies.dialogue.base_upgraded": "Survivor: Base upgraded (Tier %s)!",
+  "sporecolonies.dialogue.trench_done": "Trench Builder: Position fortified, windows cleared."
+}

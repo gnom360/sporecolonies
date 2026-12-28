@@ -1,0 +1,22 @@
+{
+  "entity.sporecolonies.survivor": "Выживший",
+  "entity.sporecolonies.marauder": "Мародёр",
+  "entity.sporecolonies.wanderer": "Скиталец",
+  "entity.sporecolonies.trench_builder": "Сапёр",
+
+  "sporecolonies.dialogue.marauder_demand": "Мародёр: Стой! Скинь %s (%s шт.), или откроем огонь.",
+  "sporecolonies.dialogue.marauder_paid": "Мародёр: Умный выбор. Проваливай, пока я не передумал.",
+  "sporecolonies.dialogue.marauder_attack": "Мародёр: Время вышло! Взять его!",
+  "sporecolonies.dialogue.marauder_chest": "Мародёр: Этот сундук теперь наш!",
+
+  "sporecolonies.dialogue.ask_join": "%s: Пусти меня на базу... Я могу работать и стрелять.",
+  "sporecolonies.dialogue.accepted": "%s: Спасибо. Держусь рядом с тобой.",
+  "sporecolonies.dialogue.panic": "%s: Они здесь! Бежим!",
+
+  "sporecolonies.dialogue.inspect_clean": "Осмотр: следов укусов не видно.",
+  "sporecolonies.dialogue.inspect_suspicious": "Осмотр: кожа странно шелушится... Присмотрись к плечу.",
+  "sporecolonies.dialogue.turned": "Кто-то из твоих только что обратился!",
+
+  "sporecolonies.dialogue.base_upgraded": "Выживший: База укреплена (ур. %s)!",
+  "sporecolonies.dialogue.trench_done": "Сапёр: Позиция готова, окна выбиты."
+}
