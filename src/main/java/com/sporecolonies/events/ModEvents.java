@@ -1,6 +1,5 @@
 package com.sporecolonies.events;
 
-import com.sporecolonies.entity.BulletEntity;
 import com.sporecolonies.entity.HumanNpcEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -52,7 +51,6 @@ public class ModEvents {
         }
     }
 
-    /** Заражённые и зомби притягиваются на звуки выстрелов TaCZ и нашего оружия. */
     @SubscribeEvent
     public void onPlaySound(PlayLevelSoundEvent.AtPosition event) {
         Level level = event.getLevel();
@@ -73,7 +71,6 @@ public class ModEvents {
         }
     }
 
-    /** Свет + ломание досок заражёнными + редкая стрельба заражёнными из мода Spore. */
     @SubscribeEvent
     public void onLevelTick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.level.isClientSide) return;
@@ -88,7 +85,6 @@ public class ModEvents {
                 ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
                 boolean isSporeMob = id != null && id.getNamespace().equals("spore");
 
-                // Ломание досок, если заражённый из мода Spore упёрся в деревянную стену
                 if (isSporeMob && target != null) {
                     BlockPos front = mob.blockPosition().relative(mob.getDirection());
                     for (BlockPos check : new BlockPos[]{front, front.above()}) {
@@ -97,20 +93,16 @@ public class ModEvents {
                             break;
                         }
                     }
-                    // Иногда заражённые из Spore открывают огонь из подобранного оружия
-                    if (level instanceof ServerLevel && mob.getRandom().nextFloat() < 0.18F && mob.distanceToSqr(target) < 324.0D) {
-                        BulletEntity bullet = new BulletEntity(level, mob, 4.0F, 3);
-                        bullet.setPos(mob.getX(), mob.getEyeY() - 0.1, mob.getZ());
-                        Vec3 dir = new Vec3(target.getX() - mob.getX(), target.getEyeY() - mob.getEyeY(), target.getZ() - mob.getZ()).normalize();
-                        bullet.setDeltaMovement(dir.scale(2.1D));
-                        level.addFreshEntity(bullet);
-                        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(),
+                    if (level instanceof ServerLevel serverLevel && mob.getRandom().nextFloat() < 0.20F && mob.distanceToSqr(target) < 324.0D) {
+                        Vec3 start = new Vec3(mob.getX(), mob.getEyeY() - 0.1, mob.getZ());
+                        Vec3 dir = new Vec3(target.getX() - start.x, target.getEyeY() - start.y, target.getZ() - start.z).normalize();
+                        HumanNpcEntity.firePenetratingRay(serverLevel, mob, start, dir, 4.0F, 3, 28.0D);
+                        serverLevel.playSound(null, mob.getX(), mob.getY(), mob.getZ(),
                                 SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.HOSTILE, 0.85F, 0.9F);
                     }
                     continue;
                 }
 
-                // Реакция на свет
                 if (target == null && level.getMaxLocalRawBrightness(mob.blockPosition()) < 10) {
                     BlockPos brightest = findNearbyLight(level, mob.blockPosition(), 16);
                     if (brightest != null) {

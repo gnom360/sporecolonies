@@ -1,5 +1,6 @@
 package com.sporecolonies.entity;
 
+import com.sporecolonies.world.BlockDamageTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -19,12 +20,18 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public abstract class HumanNpcEntity extends PathfinderMob {
@@ -44,7 +51,6 @@ public abstract class HumanNpcEntity extends PathfinderMob {
     private BlockPos claimedHousePos = null;
     private int baseTier = 1;
 
-    // Реальный запас ресурсов NPC (добываются из мира, не из воздуха!)
     private int woodStock = 0;
     private int stoneStock = 0;
     private int brickStock = 0;
@@ -63,46 +69,120 @@ public abstract class HumanNpcEntity extends PathfinderMob {
     public static AttributeSupplier.Builder createBaseAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 26.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.32D)
+                .add(Attributes.MOVEMENT_SPEED, 0.34D)
                 .add(Attributes.ATTACK_DAMAGE, 4.0D)
                 .add(Attributes.FOLLOW_RANGE, 36.0D);
     }
 
     public WeaponType getWeaponType() { return weaponType; }
+
+    /** Выдаёт НАСТОЯЩЕЕ оружие из мода TaCZ (с откатом на ванильный арбалет/лук, если TaCZ не стоит). */
     public void setWeaponType(WeaponType type) {
         this.weaponType = type;
-        // Визуально показываем оружие в руке
-        if (type == WeaponType.PISTOL) {
+        Item taczGun = ForgeRegistries.ITEMS.getValue(new ResourceLocation("tacz", "modern_kinetic_gun"));
+        if (taczGun != null && taczGun != Items.AIR && type != WeaponType.NONE) {
+            ItemStack stack = new ItemStack(taczGun);
+            CompoundTag tag = stack.getOrCreateTag();
+            switch (type) {
+                case PISTOL -> {
+                    tag.putString("GunId", "tacz:glock_17");
+                    tag.putString("GunFireMode", "SEMI");
+                    tag.putInt("GunCurrentAmmoCount", 17);
+                    tag.putBoolean("HasBulletInBarrel", true);
+                }
+                case RIFLE -> {
+                    tag.putString("GunId", "tacz:ak47");
+                    tag.putString("GunFireMode", "AUTO");
+                    tag.putInt("GunCurrentAmmoCount", 30);
+                    tag.putBoolean("HasBulletInBarrel", true);
+                }
+                case SHOTGUN -> {
+                    tag.putString("GunId", "tacz:m870");
+                    tag.putString("GunFireMode", "SEMI");
+                    tag.putInt("GunCurrentAmmoCount", 6);
+                    tag.putBoolean("HasBulletInBarrel", true);
+                }
+                default -> {}
+            }
+            setItemSlot(EquipmentSlot.MAINHAND, stack);
+        } else if (type == WeaponType.PISTOL) {
             setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
         } else if (type == WeaponType.RIFLE || type == WeaponType.SHOTGUN) {
             setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
         }
     }
 
+    /** Точная трассировка пули: реально пробивает доски и тонкий камень, оставляет трещины и гасится многослойной стеной. */
     public void fireWeaponAt(LivingEntity target) {
-        if (level().isClientSide || weaponType == WeaponType.NONE || target == null) return;
-        double dx = target.getX() - getX();
-        double dy = target.getEyeY() - getEyeY();
-        double dz = target.getZ() - getZ();
+        if (!(level() instanceof ServerLevel serverLevel) || weaponType == WeaponType.NONE || target == null) return;
 
-        for (int i = 0; i < weaponType.pellets; i++) {
-            BulletEntity bullet = new BulletEntity(level(), this, weaponType.damage, weaponType.penetrationPower);
-            bullet.setPos(getX(), getEyeY() - 0.1, getZ());
-            float spread = weaponType == WeaponType.SHOTGUN ? 0.18F : (weaponType == WeaponType.PISTOL ? 0.06F : 0.04F);
-            Vec3 dir = new Vec3(dx, dy, dz).normalize().add(
+        Vec3 start = new Vec3(getX(), getEyeY() - 0.1, getZ());
+        Vec3 baseDir = new Vec3(target.getX() - start.x, target.getEyeY() - start.y, target.getZ() - start.z).normalize();
+
+        for (int p = 0; p < weaponType.pellets; p++) {
+            float spread = weaponType == WeaponType.SHOTGUN ? 0.16F : (weaponType == WeaponType.PISTOL ? 0.05F : 0.03F);
+            Vec3 dir = baseDir.add(
                     (random.nextDouble() - 0.5) * spread,
                     (random.nextDouble() - 0.5) * spread,
                     (random.nextDouble() - 0.5) * spread
             ).normalize();
-            bullet.setDeltaMovement(dir.scale(weaponType.velocity));
-            level().addFreshEntity(bullet);
+
+            firePenetratingRay(serverLevel, this, start, dir, weaponType.damage, weaponType.penetrationPower, 36.0D);
         }
 
-        // Звук выстрела (привлекает заражённых через ModEvents!)
-        level().playSound(null, getX(), getY(), getZ(),
+        this.swing(InteractionHand.MAIN_HAND);
+        serverLevel.playSound(null, getX(), getY(), getZ(),
                 weaponType == WeaponType.SHOTGUN ? SoundEvents.GENERIC_EXPLODE : SoundEvents.FIREWORK_ROCKET_BLAST,
                 SoundSource.HOSTILE, weaponType == WeaponType.PISTOL ? 0.9F : 1.4F,
-                weaponType == WeaponType.SHOTGUN ? 0.7F : 1.25F);
+                weaponType == WeaponType.SHOTGUN ? 0.7F : 1.3F);
+    }
+
+    public static void firePenetratingRay(ServerLevel level, LivingEntity shooter, Vec3 start, Vec3 dir,
+                                          float damage, int penetration, double maxDist) {
+        int remainingPen = penetration;
+        float currentDmg = damage;
+        Set<BlockPos> hitBlocks = new HashSet<>();
+        Set<Integer> hitEntities = new HashSet<>();
+
+        double step = 0.3D;
+        for (double d = 0.6D; d <= maxDist && remainingPen > 0; d += step) {
+            Vec3 point = start.add(dir.scale(d));
+            if ((int) (d / step) % 4 == 0) {
+                level.sendParticles(ParticleTypes.SMOKE, point.x, point.y, point.z, 1, 0, 0, 0, 0);
+            }
+
+            // Проверка попадания в существ (даже за стеной из досок!)
+            AABB box = new AABB(point, point).inflate(0.35D);
+            List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, box,
+                    e -> e != shooter && e.isAlive() && !hitEntities.contains(e.getId()));
+            for (LivingEntity target : entities) {
+                hitEntities.add(target.getId());
+                target.hurt(level.damageSources().mobAttack(shooter), currentDmg);
+                remainingPen--;
+                currentDmg *= 0.65F;
+                if (remainingPen <= 0) {
+                    level.sendParticles(ParticleTypes.CRIT, point.x, point.y, point.z, 3, 0.05, 0.05, 0.05, 0.05);
+                    return;
+                }
+            }
+
+            // Проверка попадания в блок
+            BlockPos bp = BlockPos.containing(point);
+            if (!hitBlocks.contains(bp)) {
+                BlockState state = level.getBlockState(bp);
+                if (!state.isAir() && !state.getFluidState().isSource()) {
+                    hitBlocks.add(bp.immutable());
+                    BlockDamageTracker.damageBlock(level, bp, 1);
+                    int cost = BlockDamageTracker.getPenetrationCost(state);
+                    remainingPen -= cost;
+                    currentDmg *= 0.62F;
+                    if (remainingPen <= 0) {
+                        level.sendParticles(ParticleTypes.CRIT, point.x, point.y, point.z, 3, 0.05, 0.05, 0.05, 0.05);
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     // --- Ресурсы и инструменты ---
@@ -152,7 +232,6 @@ public abstract class HumanNpcEntity extends PathfinderMob {
     public BlockPos getClaimedHousePos() { return claimedHousePos; }
     public void setClaimedHousePos(BlockPos pos) { this.claimedHousePos = pos; }
 
-    /** Отправляет реплику снизу экрана (Action Bar), не засоряя чат. */
     public void sayBottom(Player player, String translationKey, Object... args) {
         if (player != null && !level().isClientSide) {
             player.displayClientMessage(Component.translatable(translationKey, args), true);

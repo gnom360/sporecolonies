@@ -36,11 +36,12 @@ public class SurvivorEntity extends HumanNpcEntity {
 
     @Override
     protected void registerGoals() {
+        // Приоритет: выжить (убежать если паразит ближе 6 блоков) -> занять/укрепить дом -> добыть ресурсы -> стрелять
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new FleeFromInfectedGoal(this, 10.0F, 1.35D, 1.5D, true));
-        this.goalSelector.addGoal(2, new RangedGunAttackGoal(this));
+        this.goalSelector.addGoal(1, new FleeFromInfectedGoal(this, 6.0F, 1.35D, 1.55D, false));
+        this.goalSelector.addGoal(2, new ClaimAndFortifyHouseGoal(this));
         this.goalSelector.addGoal(3, new SalvageResourcesGoal(this));
-        this.goalSelector.addGoal(4, new ClaimAndFortifyHouseGoal(this));
+        this.goalSelector.addGoal(4, new RangedGunAttackGoal(this));
         this.goalSelector.addGoal(6, new RandomStrollGoal(this, 0.85D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 10.0F));
 
