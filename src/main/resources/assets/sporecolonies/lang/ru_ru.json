@@ -3,8 +3,9 @@
   "entity.sporecolonies.marauder": "Мародёр",
   "entity.sporecolonies.wanderer": "Скиталец",
   "entity.sporecolonies.trench_builder": "Сапёр",
+  "entity.sporecolonies.bullet": "Пуля",
 
-  "sporecolonies.dialogue.marauder_demand": "Мародёр: Стой! Скинь %s (%s шт.), или откроем огонь.",
+  "sporecolonies.dialogue.marauder_demand": "Мародёр: Скинь %s (%s шт.), или откроем огонь.",
   "sporecolonies.dialogue.marauder_paid": "Мародёр: Умный выбор. Проваливай, пока я не передумал.",
   "sporecolonies.dialogue.marauder_attack": "Мародёр: Время вышло! Взять его!",
   "sporecolonies.dialogue.marauder_chest": "Мародёр: Этот сундук теперь наш!",
@@ -18,5 +19,7 @@
   "sporecolonies.dialogue.turned": "Кто-то из твоих только что обратился!",
 
   "sporecolonies.dialogue.base_upgraded": "Выживший: База укреплена (ур. %s)!",
-  "sporecolonies.dialogue.trench_done": "Сапёр: Позиция готова, окна выбиты."
+  "sporecolonies.dialogue.trench_done": "Сапёр: Позиция готова, окна выбиты.",
+  "sporecolonies.dialogue.crafted_tool": "%s: Скрафтил инструмент — теперь дело пойдёт быстрее.",
+  "sporecolonies.dialogue.house_claimed": "%s: Занял дом! Начинаю укреплять стены и ставить железную дверь."
 }

@@ -1,6 +1,7 @@
 package com.sporecolonies.registry;
 
 import com.sporecolonies.SporeColoniesMod;
+import com.sporecolonies.entity.BulletEntity;
 import com.sporecolonies.entity.MarauderEntity;
 import com.sporecolonies.entity.SurvivorEntity;
 import com.sporecolonies.entity.TrenchBuilderEntity;
@@ -30,4 +31,8 @@ public class ModEntities {
     public static final RegistryObject<EntityType<TrenchBuilderEntity>> TRENCH_BUILDER =
             ENTITIES.register("trench_builder", () -> EntityType.Builder.of(TrenchBuilderEntity::new, MobCategory.CREATURE)
                     .sized(0.6F, 1.95F).build("trench_builder"));
+
+    public static final RegistryObject<EntityType<BulletEntity>> BULLET =
+            ENTITIES.register("bullet", () -> EntityType.Builder.<BulletEntity>of(BulletEntity::new, MobCategory.MISC)
+                    .sized(0.2F, 0.2F).clientTrackingRange(64).updateInterval(1).build("bullet"));
 }

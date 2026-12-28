@@ -6,16 +6,21 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -36,8 +41,18 @@ public abstract class HumanNpcEntity extends PathfinderMob {
     private boolean askedToJoin = false;
     private UUID ownerPlayerId = null;
     private BlockPos baseCenter = null;
+    private BlockPos claimedHousePos = null;
     private int baseTier = 1;
-    private int gatheredResources = 0;
+
+    // Реальный запас ресурсов NPC (добываются из мира, не из воздуха!)
+    private int woodStock = 0;
+    private int stoneStock = 0;
+    private int brickStock = 0;
+    private int dirtStock = 0;
+    private boolean hasAxe = false;
+    private boolean hasPickaxe = false;
+
+    private WeaponType weaponType = WeaponType.NONE;
 
     protected HumanNpcEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -47,11 +62,95 @@ public abstract class HumanNpcEntity extends PathfinderMob {
 
     public static AttributeSupplier.Builder createBaseAttributes() {
         return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 24.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.30D)
+                .add(Attributes.MAX_HEALTH, 26.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.32D)
                 .add(Attributes.ATTACK_DAMAGE, 4.0D)
-                .add(Attributes.FOLLOW_RANGE, 32.0D);
+                .add(Attributes.FOLLOW_RANGE, 36.0D);
     }
+
+    public WeaponType getWeaponType() { return weaponType; }
+    public void setWeaponType(WeaponType type) {
+        this.weaponType = type;
+        // Визуально показываем оружие в руке
+        if (type == WeaponType.PISTOL) {
+            setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+        } else if (type == WeaponType.RIFLE || type == WeaponType.SHOTGUN) {
+            setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+        }
+    }
+
+    public void fireWeaponAt(LivingEntity target) {
+        if (level().isClientSide || weaponType == WeaponType.NONE || target == null) return;
+        double dx = target.getX() - getX();
+        double dy = target.getEyeY() - getEyeY();
+        double dz = target.getZ() - getZ();
+
+        for (int i = 0; i < weaponType.pellets; i++) {
+            BulletEntity bullet = new BulletEntity(level(), this, weaponType.damage, weaponType.penetrationPower);
+            bullet.setPos(getX(), getEyeY() - 0.1, getZ());
+            float spread = weaponType == WeaponType.SHOTGUN ? 0.18F : (weaponType == WeaponType.PISTOL ? 0.06F : 0.04F);
+            Vec3 dir = new Vec3(dx, dy, dz).normalize().add(
+                    (random.nextDouble() - 0.5) * spread,
+                    (random.nextDouble() - 0.5) * spread,
+                    (random.nextDouble() - 0.5) * spread
+            ).normalize();
+            bullet.setDeltaMovement(dir.scale(weaponType.velocity));
+            level().addFreshEntity(bullet);
+        }
+
+        // Звук выстрела (привлекает заражённых через ModEvents!)
+        level().playSound(null, getX(), getY(), getZ(),
+                weaponType == WeaponType.SHOTGUN ? SoundEvents.GENERIC_EXPLODE : SoundEvents.FIREWORK_ROCKET_BLAST,
+                SoundSource.HOSTILE, weaponType == WeaponType.PISTOL ? 0.9F : 1.4F,
+                weaponType == WeaponType.SHOTGUN ? 0.7F : 1.25F);
+    }
+
+    // --- Ресурсы и инструменты ---
+    public int getWoodStock() { return woodStock; }
+    public int getStoneStock() { return stoneStock; }
+    public int getBrickStock() { return brickStock; }
+    public int getDirtStock() { return dirtStock; }
+
+    public void addWood(int n) {
+        woodStock += n;
+        if (!hasAxe && woodStock >= 3) {
+            woodStock -= 2;
+            hasAxe = true;
+            sayNearbyBottom(12.0D, "sporecolonies.dialogue.crafted_tool", getDisplayName().getString());
+        }
+    }
+    public void addStone(int n) {
+        stoneStock += n;
+        if (!hasPickaxe && stoneStock >= 3) {
+            stoneStock -= 2;
+            hasPickaxe = true;
+            sayNearbyBottom(12.0D, "sporecolonies.dialogue.crafted_tool", getDisplayName().getString());
+        }
+    }
+    public void addBrick(int n) { brickStock += n; }
+    public void addDirt(int n) { dirtStock += n; }
+
+    public boolean consumeWood(int n) {
+        if (woodStock >= n) { woodStock -= n; return true; }
+        return false;
+    }
+    public boolean consumeStone(int n) {
+        if (stoneStock >= n) { stoneStock -= n; return true; }
+        return false;
+    }
+    public boolean consumeBrick(int n) {
+        if (brickStock >= n) { brickStock -= n; return true; }
+        return false;
+    }
+    public boolean consumeDirt(int n) {
+        if (dirtStock >= n) { dirtStock -= n; return true; }
+        return false;
+    }
+    public boolean hasAxe() { return hasAxe; }
+    public boolean hasPickaxe() { return hasPickaxe; }
+
+    public BlockPos getClaimedHousePos() { return claimedHousePos; }
+    public void setClaimedHousePos(BlockPos pos) { this.claimedHousePos = pos; }
 
     /** Отправляет реплику снизу экрана (Action Bar), не засоряя чат. */
     public void sayBottom(Player player, String translationKey, Object... args) {
@@ -67,7 +166,6 @@ public abstract class HumanNpcEntity extends PathfinderMob {
         }
     }
 
-    /** Скрытое заражение при укусе: никаких уведомлений в чат. */
     public void startInfection(Vec3 hitOffset) {
         if (this.infected) return;
         this.infected = true;
@@ -92,10 +190,7 @@ public abstract class HumanNpcEntity extends PathfinderMob {
     public BlockPos getBaseCenter() { return baseCenter != null ? baseCenter : blockPosition(); }
     public void setBaseCenter(BlockPos pos) { this.baseCenter = pos; }
     public int getBaseTier() { return baseTier; }
-    public void addResource(int amount) { this.gatheredResources += amount; }
-    public int getGatheredResources() { return gatheredResources; }
-    public void consumeResourcesAndUpgrade(int cost) {
-        this.gatheredResources = Math.max(0, this.gatheredResources - cost);
+    public void incrementBaseTier() {
         this.baseTier++;
         sayNearbyBottom(20.0D, "sporecolonies.dialogue.base_upgraded", this.baseTier);
     }
@@ -103,35 +198,29 @@ public abstract class HumanNpcEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (!infected) return;
+        if (!infected || level().isClientSide) return;
 
-        if (!level().isClientSide) {
-            infectionTicks++;
-            // Еле заметные редкие частицы прямо в точке укуса
-            if (level() instanceof ServerLevel serverLevel && tickCount % 25 == 0) {
-                double progress = (double) infectionTicks / INFECTION_DURATION_TICKS;
-                // В самом начале частицы почти неуловимы, ближе к 24 мин чуть чаще
-                if (random.nextDouble() < (0.20 + progress * 0.55)) {
-                    double px = getX() + biteOffsetX;
-                    double py = getY() + biteOffsetY;
-                    double pz = getZ() + biteOffsetZ;
-                    serverLevel.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR, px, py, pz, 1, 0.02, 0.02, 0.02, 0.0);
-                    if (progress > 0.65 && random.nextFloat() < 0.35F) {
-                        serverLevel.sendParticles(ParticleTypes.MYCELIUM, px, py, pz, 1, 0.03, 0.03, 0.03, 0.0);
-                    }
+        infectionTicks++;
+        if (level() instanceof ServerLevel serverLevel && tickCount % 25 == 0) {
+            double progress = (double) infectionTicks / INFECTION_DURATION_TICKS;
+            if (random.nextDouble() < (0.20 + progress * 0.55)) {
+                double px = getX() + biteOffsetX;
+                double py = getY() + biteOffsetY;
+                double pz = getZ() + biteOffsetZ;
+                serverLevel.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR, px, py, pz, 1, 0.02, 0.02, 0.02, 0.0);
+                if (progress > 0.65 && random.nextFloat() < 0.35F) {
+                    serverLevel.sendParticles(ParticleTypes.MYCELIUM, px, py, pz, 1, 0.03, 0.03, 0.03, 0.0);
                 }
             }
-            if (infectionTicks >= INFECTION_DURATION_TICKS) {
-                turnIntoInfected();
-            }
+        }
+        if (infectionTicks >= INFECTION_DURATION_TICKS) {
+            turnIntoInfected();
         }
     }
 
     private void turnIntoInfected() {
         if (!(level() instanceof ServerLevel serverLevel)) return;
         sayNearbyBottom(24.0D, "sporecolonies.dialogue.turned");
-
-        // Пытаемся создать моба из мода Fungal Infection: Spore, иначе — обычного зомби
         EntityType<?> sporeHuman = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("spore", "infected_human"));
         Entity spawned = (sporeHuman != null ? sporeHuman : EntityType.ZOMBIE).create(serverLevel);
         if (spawned instanceof LivingEntity living) {
@@ -153,7 +242,6 @@ public abstract class HumanNpcEntity extends PathfinderMob {
         if (level().isClientSide || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.SUCCESS;
         }
-        // Shift + ПКМ = осмотреть NPC на следы укуса
         if (player.isShiftKeyDown()) {
             if (infected && infectionTicks > (INFECTION_DURATION_TICKS / 6)) {
                 sayBottom(player, "sporecolonies.dialogue.inspect_suspicious");
@@ -162,7 +250,6 @@ public abstract class HumanNpcEntity extends PathfinderMob {
             }
             return InteractionResult.CONSUME;
         }
-        // Принять скитальца/выжившего, который попросился на базу
         if (askedToJoin && !recruited && getFaction() != Faction.MARAUDERS) {
             setRecruited(true, player);
             setBaseCenter(player.blockPosition());
@@ -184,8 +271,15 @@ public abstract class HumanNpcEntity extends PathfinderMob {
         tag.putBoolean("AskedToJoin", askedToJoin);
         if (ownerPlayerId != null) tag.putUUID("OwnerPlayer", ownerPlayerId);
         if (baseCenter != null) tag.putLong("BaseCenter", baseCenter.asLong());
+        if (claimedHousePos != null) tag.putLong("ClaimedHouse", claimedHousePos.asLong());
         tag.putInt("BaseTier", baseTier);
-        tag.putInt("GatheredResources", gatheredResources);
+        tag.putInt("WoodStock", woodStock);
+        tag.putInt("StoneStock", stoneStock);
+        tag.putInt("BrickStock", brickStock);
+        tag.putInt("DirtStock", dirtStock);
+        tag.putBoolean("HasAxe", hasAxe);
+        tag.putBoolean("HasPickaxe", hasPickaxe);
+        tag.putString("WeaponType", weaponType.name());
     }
 
     @Override
@@ -200,8 +294,17 @@ public abstract class HumanNpcEntity extends PathfinderMob {
         askedToJoin = tag.getBoolean("AskedToJoin");
         if (tag.hasUUID("OwnerPlayer")) ownerPlayerId = tag.getUUID("OwnerPlayer");
         if (tag.contains("BaseCenter")) baseCenter = BlockPos.of(tag.getLong("BaseCenter"));
+        if (tag.contains("ClaimedHouse")) claimedHousePos = BlockPos.of(tag.getLong("ClaimedHouse"));
         baseTier = Math.max(1, tag.getInt("BaseTier"));
-        gatheredResources = tag.getInt("GatheredResources");
+        woodStock = tag.getInt("WoodStock");
+        stoneStock = tag.getInt("StoneStock");
+        brickStock = tag.getInt("BrickStock");
+        dirtStock = tag.getInt("DirtStock");
+        hasAxe = tag.getBoolean("HasAxe");
+        hasPickaxe = tag.getBoolean("HasPickaxe");
+        if (tag.contains("WeaponType")) {
+            try { setWeaponType(WeaponType.valueOf(tag.getString("WeaponType"))); } catch (Exception ignored) {}
+        }
     }
 
     public static boolean isSporeOrZombie(LivingEntity entity) {

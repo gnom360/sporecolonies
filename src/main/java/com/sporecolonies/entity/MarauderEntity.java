@@ -2,6 +2,7 @@ package com.sporecolonies.entity;
 
 import com.sporecolonies.ai.MarauderDemandTributeGoal;
 import com.sporecolonies.ai.RaidForeignChestGoal;
+import com.sporecolonies.ai.RangedGunAttackGoal;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -12,7 +13,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
@@ -32,6 +32,7 @@ public class MarauderEntity extends HumanNpcEntity {
 
     public MarauderEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
+        this.setWeaponType(this.random.nextBoolean() ? WeaponType.RIFLE : WeaponType.SHOTGUN);
         setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
         setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
@@ -45,8 +46,8 @@ public class MarauderEntity extends HumanNpcEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return HumanNpcEntity.createBaseAttributes()
-                .add(Attributes.MAX_HEALTH, 34.0D)
-                .add(Attributes.ARMOR, 10.0D)
+                .add(Attributes.MAX_HEALTH, 36.0D)
+                .add(Attributes.ARMOR, 12.0D)
                 .add(Attributes.ATTACK_DAMAGE, 6.0D);
     }
 
@@ -63,18 +64,16 @@ public class MarauderEntity extends HumanNpcEntity {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new MarauderDemandTributeGoal(this));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2D, true));
-        this.goalSelector.addGoal(3, new RaidForeignChestGoal(this, 12));
+        this.goalSelector.addGoal(2, new RangedGunAttackGoal(this));
+        this.goalSelector.addGoal(3, new RaidForeignChestGoal(this, 14));
         this.goalSelector.addGoal(5, new RandomStrollGoal(this, 0.9D));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12.0F));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
-                p -> hostileToPlayer));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false, p -> hostileToPlayer));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, SurvivorEntity.class, true));
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Villager.class, true));
-        this.targetSelector.addGoal(5, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
-                HumanNpcEntity::isSporeOrZombie));
+        this.targetSelector.addGoal(5, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, HumanNpcEntity::isSporeOrZombie));
     }
 
     @Override

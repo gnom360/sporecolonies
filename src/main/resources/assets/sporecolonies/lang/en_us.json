@@ -3,6 +3,7 @@
   "entity.sporecolonies.marauder": "Marauder",
   "entity.sporecolonies.wanderer": "Wanderer",
   "entity.sporecolonies.trench_builder": "Trench Builder",
+  "entity.sporecolonies.bullet": "Bullet",
 
   "sporecolonies.dialogue.marauder_demand": "Marauder: Drop %s (x%s), or we open fire.",
   "sporecolonies.dialogue.marauder_paid": "Marauder: Smart choice. Move along.",
@@ -18,5 +19,7 @@
   "sporecolonies.dialogue.turned": "One of your people just turned!",
 
   "sporecolonies.dialogue.base_upgraded": "Survivor: Base upgraded (Tier %s)!",
-  "sporecolonies.dialogue.trench_done": "Trench Builder: Position fortified, windows cleared."
+  "sporecolonies.dialogue.trench_done": "Trench Builder: Position fortified, windows cleared.",
+  "sporecolonies.dialogue.crafted_tool": "%s: Crafted a tool — faster work now.",
+  "sporecolonies.dialogue.house_claimed": "%s: Claimed this house! Reinforcing walls and installing an iron door."
 }
